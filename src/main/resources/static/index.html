@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hastane Randevu Yönetim Sistemi</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header class="topbar">
+    <div class="brand">🏥 <span id="hospitalName">Hastane Randevu Sistemi</span></div>
+    <div class="user-area hidden" id="userArea">
+        <span id="userBadge"></span>
+        <button class="btn ghost" id="notifBtn">🔔 <span id="notifCount">0</span></button>
+        <button class="btn ghost" id="logoutBtn">Çıkış</button>
+    </div>
+</header>
+
+<main id="app">
+    <!-- Giriş / Kayıt -->
+    <section id="authView" class="card narrow">
+        <div class="tabs">
+            <button class="tab active" data-tab="loginForm">Giriş Yap</button>
+            <button class="tab" data-tab="registerForm">Hasta Kaydı</button>
+        </div>
+        <form id="loginForm" class="form">
+            <label>Kullanıcı adı veya e-posta<input name="usernameOrEmail" required></label>
+            <label>Şifre<input name="password" type="password" required></label>
+            <button class="btn primary" type="submit">Giriş Yap</button>
+            <p class="hint">Demo: <b>hasta</b> / <b>dr.ahmet</b> / <b>personel</b> — şifre <b>123456</b></p>
+        </form>
+        <form id="registerForm" class="form hidden">
+            <div class="grid2">
+                <label>Ad<input name="firstName" required></label>
+                <label>Soyad<input name="lastName" required></label>
+                <label>T.C. Kimlik No<input name="tcNo" maxlength="11" required></label>
+                <label>Doğum Tarihi<input name="birthDate" type="date"></label>
+                <label>E-posta<input name="email" type="email" required></label>
+                <label>Telefon<input name="phone"></label>
+                <label>Kullanıcı Adı<input name="username" required></label>
+                <label>Şifre<input name="password" type="password" required></label>
+                <label>Kan Grubu<input name="bloodType" placeholder="A+"></label>
+                <label>Adres<input name="address"></label>
+            </div>
+            <button class="btn primary" type="submit">Kayıt Ol</button>
+        </form>
+    </section>
+
+    <!-- Rol bazlı panel -->
+    <section id="dashView" class="hidden">
+        <nav class="sidenav" id="sideNav"></nav>
+        <div class="content" id="content"></div>
+    </section>
+</main>
+
+<div id="toast" class="toast hidden"></div>
+<div id="modal" class="modal hidden"><div class="modal-body" id="modalBody"></div></div>
+
+<script src="/js/api.js"></script>
+<script src="/js/patient.js"></script>
+<script src="/js/doctor.js"></script>
+<script src="/js/staff.js"></script>
+<script src="/js/app.js"></script>
+</body>
+</html>
