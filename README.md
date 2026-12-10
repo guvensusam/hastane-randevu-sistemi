@@ -8,7 +8,7 @@ Kırklareli Üniversitesi Mühendislik Fakültesi Yazılım Mühendisliği Böl�
 Hastaların branş, doktor, tarih ve yalnızca uygun saatleri seçerek randevu oluşturabildiği; doktorların günlük/haftalık takvimlerini, çalışma saatlerini ve muayene durumlarını yönetebildiği; hastane personelinin ise hasta, doktor, branş, takvim, randevu yoğunluğu ve sistem kurallarını yönetebildiği rol bazlı (RBAC) bir uygulamadır.
 
 ### Temel Özellikler
-- **Hasta Paneli:** Kayıt/giriş, profil güncelleme, ad/soyad/branşa göre doktor arama, yalnızca doktorun uygun saatlerini görerek randevu alma, mevcut randevuyu iptal etme veya başka uygun saate güncelleme, geçmiş randevuları ve muayene notlarını görüntüleme, bildirimleri takip etme.
+- **Hasta Paneli:** Özet ekranı (yaklaşan/geçmiş randevular + son bildirimler, `Facade`), kayıt/giriş, profil güncelleme, ad/soyad/branşa göre doktor arama, yalnızca doktorun uygun saatlerini görerek randevu alma, mevcut randevuyu iptal etme veya başka uygun saate güncelleme, geçmiş randevuları ve muayene notlarını görüntüleme, bildirimleri takip etme.
 - **Doktor Paneli:** Günlük ve haftalık randevu takvimi, yalnızca kendi hastalarının randevularını ve temel hasta bilgilerini görme, randevu durumunu (`Planlandı` -> `Tamamlandı` / `Gelmedi` / `İptal Edildi`) güncelleme, muayene notu ekleme, kendi çalışma günlerini ve saat aralıklarını yönetme.
 - **Personel Paneli:** Hasta, doktor ve branş CRUD işlemleri, doktor çalışma takvimi tanımlama, hasta adına randevu oluşturma, tarih/doktor/durum filtreli tüm randevu listesi, doktor iş yükü ve randevu yoğunluğu analizi, sistem ayarları (`Singleton` + `Strategy`), denetim kayıtları (`AuditLogObserver`).
 
@@ -35,13 +35,14 @@ src/main/java/com/hospital/
 │   ├── entity/                    # JPA Entity sınıfları (BaseEntity, User, Patient, Doctor, Staff, ...)
 │   └── enums/                     # Role, AppointmentStatus
 ├── repository/                    # Spring Data JPA Repository arayüzleri (MS SQL Server sorguları)
-├── pattern/                       # 6 GoF Tasarım Deseni (her biri kendi paketinde)
+├── pattern/                       # GoF Tasarım Desenleri (her biri kendi paketinde)
 │   ├── singleton/                 # HospitalSystemConfig
 │   ├── factory/                   # UserFactory, UserCreationParams, PasswordHasher
 │   ├── observer/                  # AppointmentEventPublisher, AppointmentObserver, 3 somut observer + AbstractNotificationChannel
 │   ├── state/                     # AppointmentState, AppointmentContext, 4 somut durum, AppointmentStateRegistry
 │   ├── strategy/                  # SlotGenerationStrategy, BaseSlotStrategy, 3 somut strateji, SlotStrategyContext
-│   └── builder/                   # AppointmentBuilder
+│   ├── facade/                    # HospitalOperationsFacade
+│   └── builder/                   # AppointmentBuilder (ek/bonus desen)
 ├── security/                      # SessionManager (Token tabanlı RBAC oturum yönetimi)
 ├── service/                       # İş kuralları, DtoMapper, DataSeeder
 ├── controller/                    # REST API uç noktaları
@@ -60,7 +61,8 @@ Detaylı UML diyagramları (Use-Case, ER, Class, Sequence) ve desen ilişkileri 
 3. **Observer (Zorunlu):** `AppointmentEventPublisher` + `NotificationObserver`, `AuditLogObserver`, `ScheduleMetricsObserver` — Randevu olayları gerçekleştiğinde bildirim gönderimi, MS SQL denetim günlüğü ve canlı metrik güncellemesi gevşek bağlı (loosely coupled) olarak tetiklenir.
 4. **State (Zorunlu):** `AppointmentState` + `ScheduledState`, `CompletedState`, `NoShowState`, `CancelledState` — Randevu durum geçişleri `if-else`/`switch-case` kullanılmadan polimorfik durum sınıfları ile yönetilir.
 5. **Strategy (Ek Desen 1):** `SlotGenerationStrategy` + `StandardSlotStrategy`, `DepartmentCustomSlotStrategy`, `UrgentShortSlotStrategy` — Uygun randevu saat aralıkları doktor süresine, branş süresine veya hızlı 15 dakikalık poliklinik kuralına göre çalışma zamanında değiştirilebilir.
-6. **Builder (Ek Desen 2):** `AppointmentBuilder` — Çok parametreli `Appointment` nesnesinin doğrulama kurallarıyla adım adım kurulmasını sağlar.
+6. **Facade (Ek Desen 2):** `HospitalOperationsFacade` — Birden fazla servisi ilgilendiren süreçleri tek arayüzde toplar: doktor/hasta pasifleştirilirken ileri tarihli randevuların iptal edilip (State + Observer) ardından kaydın pasife alınması ve hasta "Özet" ekranı için randevu + bildirim verisinin birleştirilmesi.
+7. **Builder (Bonus):** `AppointmentBuilder` — Çok parametreli `Appointment` nesnesinin doğrulama kurallarıyla adım adım kurulmasını sağlar.
 
 **Abstract Class'lar (4 adet — yönerge en az 2 istiyor):**
 - `BaseEntity` (`id`, `createdAt`, `updatedAt`, `active`, `getEntitySummary()`)
@@ -115,9 +117,10 @@ mvn test
 
 ---
 
-## 5. Ekip Üyeleri
-*(GitHub'a yüklemeden önce kendi adınızı ve ekip arkadaşlarınızın GitHub profil bağlantılarını güncelleyiniz.)*
+## 5. Ekip Üyeleri ve Sorumluluklar
 
-| Ad Soyad | Öğrenci No | GitHub Profili |
-|---|---|---|
-| *[Ad Soyad]* | *[Öğrenci No]* | [https://github.com/kullanici-adi](https://github.com/kullanici-adi) |
+| Ad Soyad | Sorumluluk Alanı | Tasarım Desenleri | GitHub Profili |
+|---|---|---|---|
+| Selin *[Soyad]* | Sistem analizi, veritabanı, kullanıcı yönetimi (ER Diagram) | Singleton, Factory | https://github.com/*[kullanici-adi]* |
+| Güven Susam | Yazılım mimarisi, backend, temel iş süreçleri (Class Diagram) | State, Strategy | https://github.com/*[kullanici-adi]* |
+| Hilal Başkut | Kullanıcı arayüzü, bildirim sistemi, entegrasyon (Use-Case ve Sequence Diagram) | Observer, Facade | https://github.com/*[kullanici-adi]* |

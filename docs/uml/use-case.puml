@@ -1,0 +1,83 @@
+@startuml use-case
+' PRJ-3 Hastane Randevu Yönetim Sistemi - Use-Case Diyagramı
+' Görüntülemek için: IntelliJ "PlantUML Integration" eklentisi veya https://www.plantuml.com/plantuml
+left to right direction
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+
+actor "Hasta" as Hasta
+actor "Doktor" as Doktor
+actor "Personel" as Personel
+
+rectangle "Hastane Randevu Yönetim Sistemi" {
+  usecase "Giriş yap" as UC_Login
+  usecase "Hasta kaydı oluştur" as UC_Register
+  usecase "Profili görüntüle / güncelle" as UC_Profile
+  usecase "Bildirimleri görüntüle" as UC_Notif
+
+  usecase "Doktor ara\n(ad, soyad, branş)" as UC_SearchDoc
+  usecase "Uygun saatleri görüntüle" as UC_Slots
+  usecase "Randevu oluştur" as UC_Book
+  usecase "Randevu güncelle" as UC_Resched
+  usecase "Randevu iptal et" as UC_Cancel
+  usecase "Randevularını / geçmişini listele\n(Özet ekranı)" as UC_MyAppts
+  usecase "Randevu detayını görüntüle" as UC_Detail
+
+  usecase "Günlük / haftalık takvimi görüntüle" as UC_Calendar
+  usecase "Randevu durumunu güncelle\n(Tamamlandı / Gelmedi)" as UC_Status
+  usecase "Muayene notu gir" as UC_Note
+  usecase "Çalışma günlerini ve saatlerini belirle" as UC_Schedule
+
+  usecase "Hasta yönetimi (CRUD)" as UC_PatientCrud
+  usecase "Doktor yönetimi (CRUD)" as UC_DoctorCrud
+  usecase "Doktor / hasta pasifleştir" as UC_Deactivate
+  usecase "Branş yönetimi" as UC_Dept
+  usecase "Randevuları filtrele\n(tarih, doktor, hasta, durum)" as UC_Filter
+  usecase "Doktor iş yükünü görüntüle" as UC_Workload
+  usecase "Sistem ayarlarını yönet" as UC_Config
+  usecase "Denetim kayıtlarını görüntüle" as UC_Audit
+}
+
+Hasta --> UC_Login
+Hasta --> UC_Register
+Hasta --> UC_Profile
+Hasta --> UC_Notif
+Hasta --> UC_SearchDoc
+Hasta --> UC_Book
+Hasta --> UC_Resched
+Hasta --> UC_Cancel
+Hasta --> UC_MyAppts
+
+Doktor --> UC_Login
+Doktor --> UC_Profile
+Doktor --> UC_Notif
+Doktor --> UC_Calendar
+Doktor --> UC_Status
+Doktor --> UC_Note
+Doktor --> UC_Cancel
+Doktor --> UC_Schedule
+
+Personel --> UC_Login
+Personel --> UC_Book
+Personel --> UC_Resched
+Personel --> UC_Cancel
+Personel --> UC_PatientCrud
+Personel --> UC_DoctorCrud
+Personel --> UC_Schedule
+Personel --> UC_Dept
+Personel --> UC_Filter
+Personel --> UC_Workload
+Personel --> UC_Config
+Personel --> UC_Audit
+
+UC_Book ..> UC_Slots : <<include>>
+UC_Resched ..> UC_Slots : <<include>>
+UC_Book ..> UC_SearchDoc : <<include>>
+UC_MyAppts <.. UC_Detail : <<extend>>
+UC_Calendar <.. UC_Detail : <<extend>>
+UC_Filter <.. UC_Detail : <<extend>>
+UC_Status <.. UC_Note : <<extend>>
+UC_DoctorCrud <.. UC_Deactivate : <<extend>>
+UC_PatientCrud <.. UC_Deactivate : <<extend>>
+UC_Deactivate ..> UC_Cancel : <<include>>
+@enduml

@@ -33,7 +33,11 @@
 
 ### "Ek tasarım desenleriniz neler?"
 1. **Strategy (`SlotGenerationStrategy`):** Doktorun uygun randevu saatlerini üretme algoritmasını (`StandardSlotStrategy`, `DepartmentCustomSlotStrategy`, `UrgentShortSlotStrategy`) çalışma zamanında değiştirilebilir kılar. Personel "Sistem Ayarları" ekranından stratejiyi değiştirdiğinde randevu saat aralıkları anında değişir.
-2. **Builder (`AppointmentBuilder`):** 8+ alanlı `Appointment` nesnesini adım adım, zorunlu alanları ve saat aralığını doğrulayarak okunabilir şekilde oluşturur.
+2. **Facade (`HospitalOperationsFacade`):** Birden fazla servisi ilgilendiren süreçleri tek metodun arkasına saklar.
+   - *Örnek:* Personel doktoru pasifleştirdiğinde `deactivateDoctor()` önce doktorun ileri tarihli randevularını bulur, her birini `AppointmentService.cancelAppointment()` ile iptal eder (bu sırada **State** Planlandı→İptal geçişini yapar, **Observer** hastaya bildirim ve denetim kaydı üretir), en son doktoru pasife alır. Hepsi tek transaction'dır.
+   - *Olmazsa ne olurdu?* `StaffController` dört servisi doğru sırayla çağırmak zorunda kalırdı; bir yerde unutulursa pasif doktora ait "Planlandı" durumunda sahipsiz randevular kalır, hastalar haberdar olmazdı.
+   - *Facade ile Service farkı:* Servisler tek bir alanın iş kurallarını uygular; Facade yeni iş kuralı eklemez, mevcut servisleri bir süreç içinde **koordine eder**.
+3. **Builder (Bonus, `AppointmentBuilder`):** 8+ alanlı `Appointment` nesnesini adım adım, zorunlu alanları ve saat aralığını doğrulayarak okunabilir şekilde oluşturur.
 
 ### "Abstract Class nerede kullanıldı?"
 Projede 4 adet vardır (en az 2 zorunlu):
@@ -57,3 +61,4 @@ Projede 4 adet vardır (en az 2 zorunlu):
    - Genel Bakış ekranında doktor iş yükü tablosunu ve `ScheduleMetricsObserver` sayaçlarını gösterin.
    - Sistem Ayarları ekranından `Strategy` seçeneğini `URGENT_15` yapıp kaydedin (`Singleton` + `Strategy` canlı kanıtı!).
    - Denetim Kayıtları sekmesinde `AuditLogObserver` tarafından MS SQL'e yazılan tüm işlemleri gösterin.
+   - Randevusu olan bir doktoru **Pasifleştir** -> "İptal edilen randevu sayısı: N" mesajı (`Facade`) -> hasta ile giriş yapıp bildirimi ve iptal edilen randevuyu gösterin.
