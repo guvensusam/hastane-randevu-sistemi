@@ -79,26 +79,52 @@ Detaylı UML diyagramları (Use-Case, ER, Class, Sequence) ve desen ilişkileri 
 - **Microsoft SQL Server Express (`localhost\SQLEXPRESS`)** ve isteğe bağlı SSMS (SQL Server Management Studio)
 - **IntelliJ IDEA** (Maven dahili gelir) veya Maven 3.9+
 
-### Adım 1: MS SQL Server Veritabanını Oluşturun
-1. SQL Server Configuration Manager üzerinden **TCP/IP** protokolünün açık olduğundan emin olun (`SQLEXPRESS` servisi çalışır durumda olmalıdır).
-2. `database/01_create_database.sql` dosyasını SSMS içinde açıp çalıştırın (veya komut satırından):
-   ```powershell
-   sqlcmd -S localhost\SQLEXPRESS -E -i database\01_create_database.sql
-   ```
-   Bu betik `HastaneRandevuDB` veritabanını ve `hastane_app` (`Hastane.2026!`) kullanıcısını oluşturur.
-   > **Not:** Tablolar ve örnek veriler uygulama ilk açıldığında Hibernate (`ddl-auto=update`) ve `DataSeeder` tarafından otomatik olarak oluşturulur.
+### Adım 1: SQL Server'ı Ayarlayın (ilk kurulumda bir kez)
+Uygulama SQL Server'a **`localhost:1433`** üzerinden, **kullanıcı adı / şifre** ile bağlanır. SQL Server Express varsayılan olarak bu ikisine de kapalı geldiği için aşağıdaki iki ayar gereklidir.
 
-### Adım 2: Bağlantı Ayarları (`src/main/resources/application.properties`)
-- **SQL Server Kimlik Doğrulaması (Varsayılan):** `application.properties` dosyası `localhost\SQLEXPRESS`, `HastaneRandevuDB`, kullanıcı `hastane_app` / şifre `Hastane.2026!` ile hazırdır. Kendi `sa` şifrenizle bağlanmak isterseniz dosyadaki `username` ve `password` değerlerini güncelleyebilirsiniz.
+**a) SQL Server Kimlik Doğrulamasını açın (SSMS)**
+1. SSMS ile `localhost\SQLEXPRESS` sunucusuna **Windows Authentication** ile bağlanın.
+2. Object Explorer'da sunucuya sağ tıklayın → **Properties (Özellikler) → Security (Güvenlik)**.
+3. **SQL Server and Windows Authentication mode** (SQL Server ve Windows Kimlik Doğrulaması modu) seçeneğini işaretleyip **OK** deyin.
+4. Sunucuya tekrar sağ tıklayıp **Restart (Yeniden Başlat)** ile servisi yeniden başlatın.
+
+**b) TCP/IP'yi açıp 1433 portunu sabitleyin (SQL Server Configuration Manager)**
+1. **SQL Server Configuration Manager**'ı açın (Başlat menüsünde bulunamazsa `Win + R` → `SQLServerManager<sürüm>.msc`, ör. SQL Server 2025 için `SQLServerManager17.msc`).
+2. **SQL Server Network Configuration → Protocols for SQLEXPRESS** altında **TCP/IP**'ye sağ tıklayıp **Enable** deyin.
+3. **TCP/IP**'ye çift tıklayın → **IP Addresses** sekmesi → en alttaki **IPAll** bölümünde:
+   - **TCP Dynamic Ports**: boş bırakın (içindeki `0` dahil silin)
+   - **TCP Port**: `1433`
+4. **SQL Server Services** altında **SQL Server (SQLEXPRESS)**'e sağ tıklayıp **Restart** deyin.
+
+### Adım 2: Veritabanını Oluşturun
+`database/01_create_database.sql` dosyasını SSMS'te açıp **F5** ile çalıştırın (veya komut satırından):
+```powershell
+sqlcmd -S localhost\SQLEXPRESS -E -i database\01_create_database.sql
+```
+Bu betik `HastaneRandevuDB` veritabanını ve `hastane_app` (`Hastane.2026!`) kullanıcısını oluşturur.
+> **Not:** Tablolar ve örnek veriler uygulama ilk açıldığında Hibernate (`ddl-auto=update`) ve `DataSeeder` tarafından otomatik olarak oluşturulur. Veritabanında kayıt varsa örnek veriler tekrar eklenmez; uygulama kapatılıp açıldığında veriler korunur.
+
+### Adım 3: Bağlantı Ayarları (`src/main/resources/application.properties`)
+- **SQL Server Kimlik Doğrulaması (Varsayılan):** Bağlantı adresi `jdbc:sqlserver://localhost:1433;databaseName=HastaneRandevuDB;...;sendTimeAsDatetime=false`, kullanıcı `hastane_app`, şifre `Hastane.2026!` olarak hazırdır; Adım 1 ve 2 yapıldıysa değişiklik gerekmez. Farklı bir kullanıcı/şifre için `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` ortam değişkenleri kullanılabilir.
 - **Windows Kimlik Doğrulaması (Integrated Security):** Uygulamayı `--spring.profiles.active=winauth` profili ile başlatabilirsiniz (Java library path içinde uygun `mssql-jdbc_auth-*.x64.dll` bulunmalıdır).
+- **Önemli:** Bağlantı adresindeki `sendTimeAsDatetime=false` silinmemelidir. Bu ayar olmadan JDBC sürücüsü saat değerlerini `datetime` olarak gönderir ve randevu çakışma kontrolü *"The data types time and datetime are incompatible"* hatası verir.
 
-### Adım 3: Uygulamayı Çalıştırın
-- **IntelliJ IDEA ile:** Proje klasörünü açın -> `pom.xml` dosyasını Maven projesi olarak yükleyin -> `HospitalApplication.java` sınıfındaki `main` metodunu çalıştırın.
+### Adım 4: Uygulamayı Çalıştırın
+- **IntelliJ IDEA ile:** Proje klasörünü açın → sağ alttaki **Load Maven Project** bildirimine tıklayın → bağımlılıkların inmesini bekleyin → `HospitalApplication.java` sınıfındaki `main` metodunu çalıştırın.
 - **Komut satırı ile:**
   ```powershell
   mvn spring-boot:run
   ```
-- Tarayıcıdan **`http://localhost:8080`** adresini açın.
+- Konsolda `Started HospitalApplication` yazısı görüldükten sonra tarayıcıdan **`http://localhost:8080`** adresini açın.
+
+### Sık Karşılaşılan Hatalar
+| Hata | Sebep ve Çözüm |
+|---|---|
+| `The TCP/IP connection to the host localhost, port 1433 has failed` | TCP/IP kapalı veya 1433 portu tanımlı değil → Adım 1-b |
+| `Login failed for user 'hastane_app'` | SQL Server Kimlik Doğrulaması kapalı (Adım 1-a) veya betik çalıştırılmamış (Adım 2) |
+| `Cannot open database "HastaneRandevuDB"` | Veritabanı oluşturulmamış → Adım 2 |
+| `The data types time and datetime are incompatible` | Bağlantı adresinden `sendTimeAsDatetime=false` silinmiş → Adım 3 |
+| `Port 8080 was already in use` | Uygulama zaten çalışıyor veya portu başka bir program kullanıyor; açık olanı kapatın |
 
 ### Demo Giriş Bilgileri (Tüm hesaplarda şifre: `123456`)
 | Rol | Kullanıcı Adı | E-posta |
@@ -108,6 +134,8 @@ Detaylı UML diyagramları (Use-Case, ER, Class, Sequence) ve desen ilişkileri 
 | Doktor (Kardiyoloji) | `dr.ahmet` | `ahmet.yilmaz@hastane.edu.tr` |
 | Doktor (Dahiliye) | `dr.elif` | `elif.kaya@hastane.edu.tr` |
 | Doktor (Göz) | `dr.mehmet` | `mehmet.arslan@hastane.edu.tr` |
+| Doktor (Ortopedi) | `dr.zeynep` | `zeynep.celik@hastane.edu.tr` |
+| Doktor (Nöroloji) | `dr.can` | `can.ozturk@hastane.edu.tr` |
 | Hastane Personeli | `personel` | `personel@hastane.edu.tr` |
 
 ### Otomatik Testleri Çalıştırma
@@ -121,6 +149,6 @@ mvn test
 
 | Ad Soyad | Sorumluluk Alanı | Tasarım Desenleri | GitHub Profili |
 |---|---|---|---|
-| Selin *[Soyad]* | Sistem analizi, veritabanı, kullanıcı yönetimi (ER Diagram) | Singleton, Factory | https://github.com/*[kullanici-adi]* |
-| Güven Susam | Yazılım mimarisi, backend, temel iş süreçleri (Class Diagram) | State, Strategy | https://github.com/*[kullanici-adi]* |
-| Hilal Başkut | Kullanıcı arayüzü, bildirim sistemi, entegrasyon (Use-Case ve Sequence Diagram) | Observer, Facade | https://github.com/*[kullanici-adi]* |
+| Selin Avcı | Sistem analizi, veritabanı, kullanıcı yönetimi (ER Diagram) | Singleton, Factory | [github.com/seliavci](https://github.com/seliavci) |
+| Güven Susam | Yazılım mimarisi, backend, temel iş süreçleri (Class Diagram) | State, Strategy | [github.com/guvensusam](https://github.com/guvensusam) |
+| Hilal Başkut | Kullanıcı arayüzü, bildirim sistemi, entegrasyon (Use-Case ve Sequence Diagram) | Observer, Facade | [github.com/hilalbaskut](https://github.com/hilalbaskut) |
