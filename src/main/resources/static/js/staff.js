@@ -42,10 +42,11 @@ const StaffPanel = {
     },
 
     async appointments(el) {
-        const docs = await Api.get('/api/staff/doctors');
+        const [docs, patients] = await Promise.all([Api.get('/api/staff/doctors'), Api.get('/api/staff/patients')]);
         el.innerHTML = `<div class="card"><h2>Tüm Randevular</h2>
           <div class="inline">
             <label>Doktor<select id="fDoc"><option value="">Tümü</option>${docs.map(d => `<option value="${d.id}">${UI.esc(d.titledFullName)}</option>`).join('')}</select></label>
+            <label>Hasta<select id="fPat"><option value="">Tümü</option>${patients.map(p => `<option value="${p.id}">${UI.esc(p.fullName)} (${UI.esc(p.patientNumber)})</option>`).join('')}</select></label>
             <label>Durum<select id="fSt"><option value="">Tümü</option><option value="SCHEDULED">Planlandı</option>
               <option value="COMPLETED">Tamamlandı</option><option value="NO_SHOW">Gelmedi</option><option value="CANCELLED">İptal</option></select></label>
             <label>Başlangıç<input type="date" id="fS"></label><label>Bitiş<input type="date" id="fE"></label>
@@ -57,14 +58,15 @@ const StaffPanel = {
             const p = new URLSearchParams();
             const v = id => document.getElementById(id).value;
             if (v('fDoc')) p.set('doctorId', v('fDoc'));
+            if (v('fPat')) p.set('patientId', v('fPat'));
             if (v('fSt')) p.set('status', v('fSt'));
             if (v('fS')) p.set('startDate', v('fS'));
             if (v('fE')) p.set('endDate', v('fE'));
-            const list = await Api.get('/api/staff/appointments?' + p);
+            const list = UI.remember(await Api.get('/api/staff/appointments?' + p));
             document.getElementById('fBody').innerHTML = list.map(a => `<tr>
               <td>${a.appointmentCode}</td><td>${a.appointmentDate}</td><td>${UI.hm(a.startTime)}-${UI.hm(a.endTime)}</td>
               <td>${UI.esc(a.patientName)}</td><td>${UI.esc(a.doctorName)}</td><td>${UI.esc(a.departmentName)}</td><td>${UI.badge(a)}</td>
-              <td>${a.status === 'SCHEDULED' ? `
+              <td>${UI.detailBtn(a)}${a.status === 'SCHEDULED' ? `
                 <button class="btn small" data-act="res" data-id="${a.id}" data-doc="${a.doctorId}" data-name="${UI.esc(a.doctorName)}">Güncelle</button>
                 <button class="btn small danger" data-act="cancel" data-id="${a.id}">İptal</button>` : ''}</td></tr>`).join('')
                 || '<tr><td colspan="8">Kayıt yok.</td></tr>';
@@ -117,7 +119,8 @@ const StaffPanel = {
         };
         document.getElementById('pBody').onclick = e => {
             const del = e.target.dataset.del, edit = e.target.dataset.edit;
-            if (del && confirm('Hasta pasif duruma alınsın mı?')) UI.run(async () => { await Api.del('/api/staff/patients/' + del); UI.toast('Pasifleştirildi.'); load(); });
+            if (del && confirm('Hasta pasif duruma alınsın mı? İleri tarihli aktif randevuları da iptal edilecek.')) UI.run(async () => {
+                const r = await Api.del('/api/staff/patients/' + del); UI.toast(r.message); load(); });
             if (edit) {
                 const p = cache.find(x => x.id == edit);
                 UI.modal(`<h2>Hasta Düzenle</h2><form id="mF" class="form"><div class="grid2">
@@ -138,19 +141,31 @@ const StaffPanel = {
         const deps = await Api.get('/api/staff/departments');
         const depOpts = sel => deps.filter(d => d.active).map(d => `<option value="${d.id}" ${d.id == sel ? 'selected' : ''}>${UI.esc(d.name)}</option>`).join('');
         el.innerHTML = `<div class="card"><h2>Doktorlar</h2>
-          <div class="inline"><button class="btn primary" id="dNew">+ Yeni Doktor</button></div>
+          <div class="inline">
+            <label>Ara<input id="dQ" placeholder="Ad, soyad, unvan"></label>
+            <label>Branş<select id="dDep"><option value="">Tümü</option>${deps.map(d => `<option value="${d.id}">${UI.esc(d.name)}</option>`).join('')}</select></label>
+            <button class="btn" id="dGo">Ara</button>
+            <button class="btn primary" id="dNew">+ Yeni Doktor</button></div>
           <table><thead><tr><th>Doktor</th><th>Sicil</th><th>Branş</th><th>Poliklinik</th><th>Süre</th><th>Durum</th><th></th></tr></thead>
           <tbody id="dBody"></tbody></table></div><div id="dSch"></div>`;
         let cache = [];
         const load = () => UI.run(async () => {
-            cache = await Api.get('/api/staff/doctors');
+            const p = new URLSearchParams();
+            const q = document.getElementById('dQ').value.trim();
+            const dep = document.getElementById('dDep').value;
+            if (q) p.set('q', q);
+            if (dep) p.set('departmentId', dep);
+            cache = await Api.get('/api/staff/doctors?' + p);
             document.getElementById('dBody').innerHTML = cache.map(d => `<tr>
               <td>${UI.esc(d.titledFullName)}</td><td>${d.licenseNumber}</td><td>${UI.esc(d.departmentName)}</td>
               <td>${UI.esc(d.polyclinicRoom)}</td><td>${d.slotDurationMinutes} dk</td><td>${d.active ? 'Aktif' : 'Pasif'}</td>
               <td><button class="btn small" data-edit="${d.id}">Düzenle</button>
               <button class="btn small" data-sch="${d.id}">Takvim</button>
-              ${d.active ? `<button class="btn small danger" data-del="${d.id}">Pasifleştir</button>` : ''}</td></tr>`).join('');
+              ${d.active ? `<button class="btn small danger" data-del="${d.id}">Pasifleştir</button>` : ''}</td></tr>`).join('')
+              || '<tr><td colspan="7">Doktor bulunamadı.</td></tr>';
         });
+        document.getElementById('dGo').onclick = load;
+        document.getElementById('dDep').onchange = load;
         document.getElementById('dNew').onclick = () => {
             UI.modal(`<h2>Yeni Doktor</h2><form id="mF" class="form"><div class="grid2">
               <label>Unvan<input name="title" value="Uzm. Dr."></label><label>Branş<select name="departmentId">${depOpts()}</select></label>
@@ -165,7 +180,8 @@ const StaffPanel = {
         };
         document.getElementById('dBody').onclick = e => {
             const { del, edit, sch } = e.target.dataset;
-            if (del && confirm('Doktor pasif duruma alınsın mı?')) UI.run(async () => { await Api.del('/api/staff/doctors/' + del); UI.toast('Pasifleştirildi.'); load(); });
+            if (del && confirm('Doktor pasif duruma alınsın mı? İleri tarihli aktif randevuları iptal edilip hastalara bildirim gönderilecek.')) UI.run(async () => {
+                const r = await Api.del('/api/staff/doctors/' + del); UI.toast(r.message); load(); });
             if (sch) {
                 const d = cache.find(x => x.id == sch);
                 UI.run(() => ScheduleEditor.render(document.getElementById('dSch'), `/api/staff/doctors/${sch}/schedules`, d.titledFullName + ' — Çalışma Takvimi'));

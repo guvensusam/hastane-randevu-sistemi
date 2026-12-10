@@ -37,7 +37,7 @@ const DoctorPanel = {
     async list(el, daily) {
         const date = this._date || UI.today();
         const url = daily ? `/api/appointments/my?startDate=${date}` : '/api/appointments/my';
-        const list = await Api.get(url);
+        const list = UI.remember(await Api.get(url));
         el.innerHTML = `<div class="card"><h2>${daily ? 'Günlük Hasta Listesi' : 'Tüm Randevularım'}</h2>
           ${daily ? `<div class="inline"><label>Tarih<input type="date" id="dDate" value="${date}"></label></div>` : ''}
           <table><thead><tr><th>Tarih</th><th>Saat</th><th>Hasta</th><th>Hasta No</th><th>Kan</th><th>Şikayet</th><th>Durum</th><th>Muayene Notu</th><th></th></tr></thead>
@@ -45,7 +45,7 @@ const DoctorPanel = {
             <td>${a.appointmentDate}</td><td>${UI.hm(a.startTime)}-${UI.hm(a.endTime)}</td>
             <td>${UI.esc(a.patientName)}</td><td>${UI.esc(a.patientNumber)}</td><td>${UI.esc(a.patientBloodType)}</td>
             <td>${UI.esc(a.complaintNote)}</td><td>${UI.badge(a)}</td><td>${UI.esc(a.doctorNote)}</td>
-            <td>${a.status === 'SCHEDULED' ? `
+            <td>${UI.detailBtn(a)}${a.status === 'SCHEDULED' ? `
               <button class="btn small ok" data-act="complete" data-id="${a.id}">Tamamlandı</button>
               <button class="btn small" data-act="noshow" data-id="${a.id}">Gelmedi</button>
               <button class="btn small danger" data-act="cancel" data-id="${a.id}">İptal</button>` :
