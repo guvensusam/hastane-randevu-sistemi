@@ -8,8 +8,6 @@ import com.hospital.dto.AuthDtos;
 import com.hospital.dto.FacadeDtos;
 import com.hospital.dto.ManagementDtos;
 import com.hospital.pattern.facade.HospitalOperationsFacade;
-import com.hospital.pattern.singleton.HospitalSystemConfig;
-import com.hospital.pattern.strategy.SlotStrategyContext;
 import com.hospital.repository.AuditLogRepository;
 import com.hospital.security.SessionManager;
 import com.hospital.service.AppointmentService;
@@ -17,6 +15,7 @@ import com.hospital.service.DepartmentService;
 import com.hospital.service.DoctorService;
 import com.hospital.service.DtoMapper;
 import com.hospital.service.PatientService;
+import com.hospital.service.SystemConfigService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -45,13 +44,13 @@ public class StaffController {
     private final DoctorService doctorService;
     private final DepartmentService departmentService;
     private final AppointmentService appointmentService;
-    private final SlotStrategyContext slotStrategyContext;
+    private final SystemConfigService systemConfigService;
     private final AuditLogRepository auditLogRepository;
     private final HospitalOperationsFacade operationsFacade;
 
     public StaffController(SessionManager sessionManager, PatientService patientService,
                            DoctorService doctorService, DepartmentService departmentService,
-                           AppointmentService appointmentService, SlotStrategyContext slotStrategyContext,
+                           AppointmentService appointmentService, SystemConfigService systemConfigService,
                            AuditLogRepository auditLogRepository,
                            HospitalOperationsFacade operationsFacade) {
         this.sessionManager = sessionManager;
@@ -59,7 +58,7 @@ public class StaffController {
         this.doctorService = doctorService;
         this.departmentService = departmentService;
         this.appointmentService = appointmentService;
-        this.slotStrategyContext = slotStrategyContext;
+        this.systemConfigService = systemConfigService;
         this.auditLogRepository = auditLogRepository;
         this.operationsFacade = operationsFacade;
     }
@@ -215,22 +214,13 @@ public class StaffController {
     @GetMapping("/config")
     public ManagementDtos.SystemConfigResponse config(@RequestHeader(value = H, required = false) String token) {
         staff(token);
-        return buildConfig();
+        return systemConfigService.getConfigResponse();
     }
 
     @PutMapping("/config")
     public ManagementDtos.SystemConfigResponse updateConfig(@RequestHeader(value = H, required = false) String token,
                                                             @RequestBody ManagementDtos.SystemConfigRequest req) {
         staff(token);
-        HospitalSystemConfig.getInstance().updateConfig(req.hospitalName(), req.defaultSlotDurationMinutes(),
-                req.minCancelNoticeHours(), req.maxActiveAppointmentsPerPatient(), req.activeSlotStrategyKey());
-        return buildConfig();
-    }
-
-    private ManagementDtos.SystemConfigResponse buildConfig() {
-        HospitalSystemConfig c = HospitalSystemConfig.getInstance();
-        return new ManagementDtos.SystemConfigResponse(c.getHospitalName(), c.getDefaultSlotDurationMinutes(),
-                c.getMinCancelNoticeHours(), c.getMaxActiveAppointmentsPerPatient(), c.getActiveSlotStrategyKey(),
-                slotStrategyContext.listAvailableStrategies());
+        return systemConfigService.updateConfig(req);
     }
 }
