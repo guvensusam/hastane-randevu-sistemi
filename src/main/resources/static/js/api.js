@@ -46,8 +46,40 @@ const UI = {
         new FormData(form).forEach((v, k) => { o[k] = v === '' ? null : v; });
         return o;
     },
-    today() { return new Date().toISOString().slice(0, 10); },
+    // Yerel saate göre bugünün tarihi (toISOString UTC verdiği için gece 00:00-03:00 arası bir önceki günü gösteriyordu)
+    today() {
+        const d = new Date();
+        d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+        return d.toISOString().slice(0, 10);
+    },
     hm(t) { return t ? String(t).slice(0, 5) : ''; },
+    // Listelenen randevuları id ile saklar; "Detay" butonu buradan okur
+    apptCache: {},
+    remember(list) { list.forEach(a => { UI.apptCache[a.id] = a; }); return list; },
+    detailBtn(a) { return `<button class="btn small" data-act="detail" data-id="${a.id}">Detay</button>`; },
+    appointmentDetail(a) {
+        if (!a) return;
+        const row = (k, v) => v ? `<tr><th>${k}</th><td>${UI.esc(v)}</td></tr>` : '';
+        UI.modal(`<h2>Randevu Detayı</h2>
+          <table>
+            ${row('Randevu Kodu', a.appointmentCode)}
+            <tr><th>Durum</th><td>${UI.badge(a)}</td></tr>
+            ${row('Tarih', a.appointmentDate)}
+            ${row('Saat', UI.hm(a.startTime) + ' - ' + UI.hm(a.endTime))}
+            ${row('Doktor', a.doctorName)}
+            ${row('Branş', a.departmentName)}
+            ${row('Poliklinik', a.polyclinicRoom)}
+            ${row('Hasta', a.patientName)}
+            ${row('Hasta No', a.patientNumber)}
+            ${row('Hasta Telefon', a.patientPhone)}
+            ${row('Kan Grubu', a.patientBloodType)}
+            ${row('Şikayet / Not', a.complaintNote)}
+            ${row('Muayene Notu', a.doctorNote)}
+            ${row('İptal Nedeni', a.cancellationReason)}
+            ${row('Oluşturulma', a.createdAt ? String(a.createdAt).replace('T', ' ').slice(0, 16) : '')}
+          </table>
+          <p><button class="btn" onclick="UI.closeModal()">Kapat</button></p>`);
+    },
     async run(fn) {
         try { await fn(); } catch (e) { UI.toast(e.message, true); }
     }

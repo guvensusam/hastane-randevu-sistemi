@@ -5,7 +5,9 @@ import com.hospital.domain.enums.AppointmentStatus;
 import com.hospital.domain.enums.Role;
 import com.hospital.dto.AppointmentDtos;
 import com.hospital.dto.AuthDtos;
+import com.hospital.dto.FacadeDtos;
 import com.hospital.dto.ManagementDtos;
+import com.hospital.pattern.facade.HospitalOperationsFacade;
 import com.hospital.pattern.singleton.HospitalSystemConfig;
 import com.hospital.pattern.strategy.SlotStrategyContext;
 import com.hospital.repository.AuditLogRepository;
@@ -45,11 +47,13 @@ public class StaffController {
     private final AppointmentService appointmentService;
     private final SlotStrategyContext slotStrategyContext;
     private final AuditLogRepository auditLogRepository;
+    private final HospitalOperationsFacade operationsFacade;
 
     public StaffController(SessionManager sessionManager, PatientService patientService,
                            DoctorService doctorService, DepartmentService departmentService,
                            AppointmentService appointmentService, SlotStrategyContext slotStrategyContext,
-                           AuditLogRepository auditLogRepository) {
+                           AuditLogRepository auditLogRepository,
+                           HospitalOperationsFacade operationsFacade) {
         this.sessionManager = sessionManager;
         this.patientService = patientService;
         this.doctorService = doctorService;
@@ -57,6 +61,7 @@ public class StaffController {
         this.appointmentService = appointmentService;
         this.slotStrategyContext = slotStrategyContext;
         this.auditLogRepository = auditLogRepository;
+        this.operationsFacade = operationsFacade;
     }
 
     private User staff(String token) {
@@ -82,15 +87,19 @@ public class StaffController {
     public ManagementDtos.PatientSummaryResponse updatePatient(@RequestHeader(value = H, required = false) String token,
                                                                @PathVariable Long id,
                                                                @RequestBody ManagementDtos.UpdatePatientByStaffRequest req) {
-        staff(token);
+        User actor = staff(token);
+        // Düzenleme ekranından "Pasif" seçilirse de randevular Facade üzerinden iptal edilir
+        if (Boolean.FALSE.equals(req.active())) {
+            operationsFacade.deactivatePatient(actor, id);
+        }
         return patientService.updatePatientByStaff(id, req);
     }
 
+    /** Facade: hastanın ileri tarihli randevularını iptal eder, ardından hastayı pasifleştirir. */
     @DeleteMapping("/patients/{id}")
-    public Map<String, String> deletePatient(@RequestHeader(value = H, required = false) String token, @PathVariable Long id) {
-        staff(token);
-        patientService.deactivatePatient(id);
-        return Map.of("message", "Hasta pasif duruma alındı.");
+    public FacadeDtos.DeactivationResult deletePatient(@RequestHeader(value = H, required = false) String token,
+                                                       @PathVariable Long id) {
+        return operationsFacade.deactivatePatient(staff(token), id);
     }
 
     // ---------- Doktorlar ----------
@@ -113,15 +122,19 @@ public class StaffController {
     public ManagementDtos.DoctorResponse updateDoctor(@RequestHeader(value = H, required = false) String token,
                                                       @PathVariable Long id,
                                                       @RequestBody ManagementDtos.UpdateDoctorRequest req) {
-        staff(token);
+        User actor = staff(token);
+        // Düzenleme ekranından "Pasif" seçilirse de randevular Facade üzerinden iptal edilir
+        if (Boolean.FALSE.equals(req.active())) {
+            operationsFacade.deactivateDoctor(actor, id);
+        }
         return doctorService.updateDoctor(id, req);
     }
 
+    /** Facade: doktorun ileri tarihli randevularını iptal eder (hastalara bildirim gider), ardından doktoru pasifleştirir. */
     @DeleteMapping("/doctors/{id}")
-    public Map<String, String> deleteDoctor(@RequestHeader(value = H, required = false) String token, @PathVariable Long id) {
-        staff(token);
-        doctorService.deactivateDoctor(id);
-        return Map.of("message", "Doktor pasif duruma alındı.");
+    public FacadeDtos.DeactivationResult deleteDoctor(@RequestHeader(value = H, required = false) String token,
+                                                      @PathVariable Long id) {
+        return operationsFacade.deactivateDoctor(staff(token), id);
     }
 
     @GetMapping("/doctors/{id}/schedules")

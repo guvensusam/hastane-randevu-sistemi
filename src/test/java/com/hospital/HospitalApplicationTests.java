@@ -7,6 +7,7 @@ import com.hospital.dto.AppointmentDtos;
 import com.hospital.dto.AuthDtos;
 import com.hospital.exception.BusinessException;
 import com.hospital.exception.ForbiddenException;
+import com.hospital.pattern.facade.HospitalOperationsFacade;
 import com.hospital.pattern.factory.UserCreationParams;
 import com.hospital.pattern.factory.UserFactory;
 import com.hospital.pattern.singleton.HospitalSystemConfig;
@@ -39,6 +40,7 @@ class HospitalApplicationTests {
     @Autowired UserFactory userFactory;
     @Autowired AuditLogRepository auditLogRepository;
     @Autowired NotificationLogRepository notificationLogRepository;
+    @Autowired HospitalOperationsFacade operationsFacade;
 
     private LocalDate nextMonday() {
         LocalDate d = LocalDate.now().plusDays(1);
@@ -108,5 +110,32 @@ class HospitalApplicationTests {
         AppointmentContext ctx = stateRegistry.createContext(a);
         assertThrows(IllegalStateException.class, () -> ctx.complete(null));
         assertThrows(IllegalStateException.class, () -> ctx.reschedule(LocalDate.now(), LocalTime.NOON, LocalTime.of(13, 0)));
+    }
+
+    @Test
+    void facadeDeactivatesDoctorAndCancelsFutureAppointments() {
+        var staff = sessionManager.requireAuthenticated(
+                authService.login(new AuthDtos.LoginRequest("personel", "123456")).token());
+        var patient = sessionManager.requireAuthenticated(
+                authService.login(new AuthDtos.LoginRequest("zeynep.hasta", "123456")).token());
+        var doctor = doctorRepository.findAll().stream()
+                .filter(d -> d.getUsername().equals("dr.can")).findFirst().orElseThrow();
+
+        var created = appointmentService.createAppointment(patient,
+                new AppointmentDtos.CreateAppointmentRequest(doctor.getId(), null, nextMonday(), LocalTime.of(15, 0), "facade testi", null));
+
+        // Hasta, Facade'in personel işlemini çağıramaz
+        assertThrows(ForbiddenException.class, () -> operationsFacade.deactivateDoctor(patient, doctor.getId()));
+
+        var result = operationsFacade.deactivateDoctor(staff, doctor.getId());
+
+        assertTrue(result.cancelledAppointmentCodes().contains(created.appointmentCode()));
+        assertFalse(doctorRepository.findById(doctor.getId()).orElseThrow().isActive());
+
+        // Hastanın özet ekranında artık bu randevu "yaklaşan" değil, iptal edilmiş geçmiş kayıt olarak görünür
+        var overview = operationsFacade.getPatientOverview(patient);
+        assertTrue(overview.upcomingAppointments().stream().noneMatch(a -> a.id().equals(created.id())));
+        assertTrue(overview.pastAppointments().stream()
+                .anyMatch(a -> a.id().equals(created.id()) && a.status().equals("CANCELLED")));
     }
 }

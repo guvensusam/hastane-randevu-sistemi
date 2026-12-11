@@ -7,6 +7,8 @@ Diyagramlar Mermaid formatındadır; GitHub bunları otomatik çizer.
 
 ## 1. Use-Case Diyagramı
 
+> UML standardındaki aktör/sistem sınırı/`<<include>>`-`<<extend>>` gösterimli sürüm: [`docs/uml/use-case.puml`](uml/use-case.puml) (PlantUML). Aşağıdaki Mermaid sürümü GitHub'da hızlı önizleme içindir.
+
 ```mermaid
 flowchart LR
     H((Hasta))
@@ -32,11 +34,14 @@ flowchart LR
         UC16[Doktor iş yükünü görüntüle]
         UC17[Sistem ayarlarını yönet]
         UC18[Bildirimleri görüntüle]
+        UC19[Özet ekranı - yaklaşan / geçmiş randevular]
+        UC20[Randevu detayını görüntüle]
+        UC21[Doktor / hasta pasifleştir - randevuları iptal ederek]
     end
 
-    H --- UC1 & UC2 & UC3 & UC4 & UC5 & UC6 & UC7 & UC18
-    D --- UC1 & UC2 & UC8 & UC9 & UC10 & UC11 & UC18
-    P --- UC1 & UC5 & UC6 & UC11 & UC12 & UC13 & UC14 & UC15 & UC16 & UC17
+    H --- UC1 & UC2 & UC3 & UC4 & UC5 & UC6 & UC7 & UC18 & UC19 & UC20
+    D --- UC1 & UC2 & UC8 & UC9 & UC10 & UC11 & UC18 & UC20
+    P --- UC1 & UC5 & UC6 & UC11 & UC12 & UC13 & UC14 & UC15 & UC16 & UC17 & UC20 & UC21
 ```
 
 ## 2. ER Diyagramı (MS SQL Server tabloları)
@@ -237,6 +242,24 @@ classDiagram
     Appointment "*" --> "1" Doctor
     AbstractNotificationChannel <|-- DatabaseNotificationChannel
     AbstractNotificationChannel <|-- EmailSimulationChannel
+    class HospitalOperationsFacade {
+        +deactivateDoctor(User, Long) DeactivationResult
+        +deactivatePatient(User, Long) DeactivationResult
+        +getPatientOverview(User) PatientOverviewResponse
+    }
+    class AppointmentEventPublisher {
+        +subscribe(AppointmentObserver)
+        +unsubscribe(AppointmentObserver)
+        +publish(AppointmentEvent)
+    }
+    class AppointmentObserver {
+        <<interface>>
+        +onAppointmentEvent(AppointmentEvent)
+    }
+    class NotificationObserver
+    AppointmentEventPublisher o--> "*" AppointmentObserver
+    AppointmentObserver <|.. NotificationObserver
+    NotificationObserver --> "*" AbstractNotificationChannel
     SlotGenerationStrategy <|.. BaseSlotStrategy
     BaseSlotStrategy <|-- StandardSlotStrategy
     BaseSlotStrategy <|-- DepartmentCustomSlotStrategy
@@ -281,7 +304,7 @@ sequenceDiagram
 
 ---
 
-## 5. Tasarım Desenleri (toplam 6 desen)
+## 5. Tasarım Desenleri (4 zorunlu + 2 ek + 1 bonus)
 
 | # | Desen | Tür | Sınıflar | Çözdüğü problem |
 |---|---|---|---|---|
@@ -290,12 +313,47 @@ sequenceDiagram
 | 3 | **Observer** | Zorunlu | `pattern/observer/AppointmentEventPublisher` (Subject), `AppointmentObserver` (arayüz), `NotificationObserver`, `AuditLogObserver`, `ScheduleMetricsObserver` | Randevu oluşturma/güncelleme/iptal/tamamlama/gelmedi olaylarında hasta ve doktora bildirim gider, denetim kaydı yazılır, metrikler güncellenir. `AppointmentService` bu bileşenleri tanımaz; yeni bir dinleyici eklemek servisi değiştirmeyi gerektirmez. |
 | 4 | **State** | Zorunlu | `pattern/state/AppointmentState` (arayüz), `ScheduledState`, `CompletedState`, `NoShowState`, `CancelledState`, `AppointmentContext`, `AppointmentStateRegistry` | Randevunun hangi işlemlere izin verdiği mevcut durumuna bağlıdır (ör. tamamlanmış randevu iptal edilemez). Her durum kendi geçiş kurallarını kendisi uygular; servis katmanında durum kontrolü için `if/switch` yoktur. |
 | 5 | **Strategy** | Ek desen 1 | `pattern/strategy/SlotGenerationStrategy`, `BaseSlotStrategy`, `StandardSlotStrategy`, `DepartmentCustomSlotStrategy`, `UrgentShortSlotStrategy`, `SlotStrategyContext` | Yönergedeki "randevu süreleri sabit ya da doktor/branş bazında yapılandırılabilir" maddesini karşılar. Slot süresinin nasıl hesaplanacağı çalışma anında personel ayarından seçilir. |
-| 6 | **Builder** | Ek desen 2 | `pattern/builder/AppointmentBuilder` | Çok alanlı `Appointment` nesnesi adım adım, okunabilir şekilde kurulur; `build()` sırasında zorunlu alanlar ve saat aralığı doğrulanır, randevu kodu üretilir. |
+| 6 | **Facade** | Ek desen 2 | `pattern/facade/HospitalOperationsFacade` (istemciler: `StaffController`, `PatientPortalController`) | Birden fazla servisi kapsayan süreçleri tek metotta toplar. Doktor/hasta pasifleştirilirken önce ileri tarihli aktif randevular iptal edilir (State geçişi + Observer bildirimi), sonra kayıt pasife alınır; tümü tek transaction'dır. Hasta "Özet" ekranı için `AppointmentService` ve `NotificationService` verisini tek yanıtta birleştirir. Desen olmasa controller bu sırayı kendisi bilmek zorunda kalır, unutulursa pasif doktora ait sahipsiz "Planlandı" randevular kalırdı. |
+| 7 | **Builder** | Bonus | `pattern/builder/AppointmentBuilder` | Çok alanlı `Appointment` nesnesi adım adım, okunabilir şekilde kurulur; `build()` sırasında zorunlu alanlar ve saat aralığı doğrulanır, randevu kodu üretilir. |
 
 > Ek olarak `AbstractNotificationChannel.send()` bir **Template Method** örneğidir (zorunlu sayıma dahil edilmemiştir).
 
 ### Desenlerin birlikte çalışması
-`AppointmentService.createAppointment()` akışında: **Singleton** kuralları okunur → **Strategy** slot süresini belirler → **Builder** randevuyu kurar → **Observer** olayı yayınlar. İptal/tamamlama işlemlerinde **State** geçişi yapılır ve ardından yine **Observer** tetiklenir. Kullanıcı kaydında **Factory** kullanılır.
+`AppointmentService.createAppointment()` akışında: **Singleton** kuralları okunur → **Strategy** slot süresini belirler → **Builder** randevuyu kurar → **Observer** olayı yayınlar. İptal/tamamlama işlemlerinde **State** geçişi yapılır ve ardından yine **Observer** tetiklenir. Kullanıcı kaydında **Factory** kullanılır. Personel bir doktoru pasifleştirdiğinde **Facade** süreci yönetir: her randevu için **State** (Planlandı → İptal) ve **Observer** (hastaya bildirim + denetim kaydı) çalışır, en son doktor pasife alınır.
+
+### Sequence Diyagramı 2 — Personelin doktoru pasifleştirmesi (Facade)
+
+```mermaid
+sequenceDiagram
+    actor Personel
+    participant UI as Web Arayüzü
+    participant SC as StaffController
+    participant SM as SessionManager
+    participant F as HospitalOperationsFacade
+    participant DS as DoctorService
+    participant AS as AppointmentService
+    participant CTX as AppointmentContext (State)
+    participant EP as AppointmentEventPublisher
+
+    Personel->>UI: Doktorlar > Pasifleştir
+    UI->>SC: DELETE /api/staff/doctors/{id}
+    SC->>SM: requireRoles(token, STAFF)
+    SM-->>SC: Staff
+    SC->>F: deactivateDoctor(staff, doctorId)
+    F->>DS: getDoctor(doctorId)
+    F->>AS: filterAllAppointmentsForStaff(doctorId, SCHEDULED, bugün)
+    AS-->>F: ileri tarihli randevular
+    loop her gelecek randevu için
+        F->>AS: cancelAppointment(staff, id, neden)
+        AS->>CTX: cancel(neden)  [ScheduledState -> CancelledState]
+        AS->>EP: publish(CANCELLED)
+        EP-->>EP: NotificationObserver (hastaya bildirim), AuditLogObserver, ScheduleMetricsObserver
+    end
+    F->>DS: deactivateDoctor(doctorId)
+    F-->>SC: DeactivationResult (iptal sayısı, kodlar)
+    SC-->>UI: 200 OK (JSON)
+    UI-->>Personel: "Doktor pasif duruma alındı. İptal edilen randevu sayısı: N"
+```
 
 ---
 

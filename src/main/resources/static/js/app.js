@@ -103,7 +103,9 @@ const App = {
         if (!b) return;
         const id = b.dataset.id;
         const act = b.dataset.act;
-        if (act === 'cancel') {
+        if (act === 'detail') {
+            UI.appointmentDetail(UI.apptCache[id]);
+        } else if (act === 'cancel') {
             const reason = prompt('İptal nedeni:');
             if (reason === null) return;
             UI.run(async () => { await Api.put(`/api/appointments/${id}/cancel`, { reason }); UI.toast('Randevu iptal edildi.'); reload(); this.refreshNotifCount(); });
@@ -124,7 +126,9 @@ const App = {
         el.innerHTML = `<div class="card"><h2>Profilim</h2>
           <p class="hint">${u.roleDisplayName} • ${UI.esc(u.username)}
             ${u.patientNumber ? ' • Hasta No: ' + u.patientNumber : ''}
-            ${u.licenseNumber ? ' • Sicil: ' + u.licenseNumber + ' • ' + UI.esc(u.departmentName) : ''}
+            ${u.licenseNumber ? ' • Sicil: ' + u.licenseNumber + ' • Branş: ' + UI.esc(u.departmentName)
+                + (u.polyclinicRoom ? ' • Poliklinik: ' + UI.esc(u.polyclinicRoom) : '')
+                + (u.slotDurationMinutes ? ' • Muayene süresi: ' + u.slotDurationMinutes + ' dk' : '') : ''}
             ${u.employeeNumber ? ' • Personel No: ' + u.employeeNumber : ''}</p>
           <form id="profF" class="form"><div class="grid2">
             <label>Ad<input name="firstName" value="${UI.esc(u.firstName)}"></label>
