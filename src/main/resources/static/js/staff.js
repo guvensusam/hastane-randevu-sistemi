@@ -209,13 +209,33 @@ const StaffPanel = {
           <table><thead><tr><th>Ad</th><th>Açıklama</th><th>Varsayılan Süre</th><th>Durum</th><th></th></tr></thead>
           <tbody>${list.map(d => `<tr><td>${UI.esc(d.name)}</td><td>${UI.esc(d.description)}</td><td>${d.defaultSlotMinutes} dk</td>
             <td>${d.active ? 'Aktif' : 'Pasif'}</td><td>
+            <button class="btn small" data-edit="${d.id}">Düzenle</button>
             <button class="btn small" data-tog="${d.id}" data-act="${!d.active}">${d.active ? 'Pasifleştir' : 'Aktifleştir'}</button></td></tr>`).join('')}</tbody></table></div>
           <div class="card"><h2>Yeni Branş</h2><form id="depF" class="inline">
             <label>Ad<input name="name" required></label><label>Açıklama<input name="description"></label>
             <label>Süre (dk)<input type="number" name="defaultSlotMinutes" value="30" min="10"></label>
             <button class="btn primary">Ekle</button></form></div>`;
         el.querySelector('tbody').onclick = e => {
+            const edit = e.target.dataset.edit;
             const id = e.target.dataset.tog;
+            if (edit) {
+                const d = list.find(x => x.id == edit);
+                UI.modal(`<h2>Branş Düzenle</h2><form id="mF" class="form"><div class="grid2">
+                  <label>Branş Adı<input name="name" value="${UI.esc(d.name)}" required></label>
+                  <label>Varsayılan Süre (dk)<input type="number" name="defaultSlotMinutes" value="${d.defaultSlotMinutes}" min="10" required></label>
+                  <label>Açıklama<input name="description" value="${UI.esc(d.description)}"></label>
+                  <label>Durum<select name="active"><option value="true" ${d.active ? 'selected' : ''}>Aktif</option><option value="false" ${!d.active ? 'selected' : ''}>Pasif</option></select></label>
+                  </div><button class="btn primary">Kaydet</button></form>`);
+                document.getElementById('mF').onsubmit = ev => {
+                    ev.preventDefault();
+                    UI.run(async () => {
+                        await Api.put('/api/staff/departments/' + edit, UI.formData(ev.target));
+                        UI.closeModal();
+                        UI.toast('Branş güncellendi.');
+                        this.departments(el);
+                    });
+                };
+            }
             if (id) UI.run(async () => { await Api.put('/api/staff/departments/' + id, { active: e.target.dataset.act === 'true' }); this.departments(el); });
         };
         document.getElementById('depF').onsubmit = e => { e.preventDefault(); UI.run(async () => {

@@ -136,9 +136,18 @@ erDiagram
         BIGINT appointment_id
         NVARCHAR details
     }
+    system_config {
+        BIGINT id PK
+        NVARCHAR config_key UK
+        NVARCHAR hospital_name
+        INT default_slot_duration_minutes
+        INT min_cancel_notice_hours
+        INT max_active_appointments_per_patient
+        NVARCHAR active_slot_strategy_key
+    }
 ```
 
-> `doctor_schedules` tablosunda `(doctor_id, day_of_week)` için UNIQUE kısıtı vardır. Tüm tablolarda ayrıca `BaseEntity`'den gelen `created_at`, `updated_at`, `is_active` kolonları bulunur.
+> `doctor_schedules` tablosunda `(doctor_id, day_of_week)` için UNIQUE kısıtı vardır. `system_config` tablosu `HospitalSystemConfig` Singleton ayarlarını MS SQL Server'da kalıcı tutar (`SystemConfigService` açılışta yükler, güncellemede kaydeder). Tüm tablolarda ayrıca `BaseEntity`'den gelen `created_at`, `updated_at`, `is_active` kolonları bulunur.
 
 ## 3. Class Diyagramı (Abstract Class'lar)
 
@@ -146,7 +155,7 @@ Projede **4 abstract class** vardır (yönerge en az 2 istiyor):
 
 | Abstract Class | Ortak davranış | Somut alt sınıflar |
 |---|---|---|
-| `BaseEntity` | id, zaman damgaları, aktiflik, `getEntitySummary()` | `User`, `Department`, `DoctorSchedule`, `Appointment`, `NotificationLog`, `AuditLog` |
+| `BaseEntity` | id, zaman damgaları, aktiflik, `getEntitySummary()` | `User`, `Department`, `DoctorSchedule`, `Appointment`, `NotificationLog`, `AuditLog`, `SystemConfigRecord` |
 | `User` | kimlik, iletişim, rol, `getRoleDisplayName()`, `getAllowedPermissions()` | `Patient`, `Doctor`, `Staff` |
 | `AbstractNotificationChannel` | Template Method: doğrula → biçimlendir → `dispatch()` | `DatabaseNotificationChannel`, `EmailSimulationChannel` |
 | `BaseSlotStrategy` | Ortak slot üretim algoritması | `StandardSlotStrategy`, `DepartmentCustomSlotStrategy`, `UrgentShortSlotStrategy` |

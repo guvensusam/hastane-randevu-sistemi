@@ -29,6 +29,14 @@ const App = {
         });
         document.getElementById('notifBtn').onclick = () => this.showNotifications();
 
+        Api.get('/api/public/info')
+            .then(info => {
+                if (info && info.hospitalName) {
+                    document.getElementById('hospitalName').textContent = info.hospitalName;
+                }
+            })
+            .catch(() => { /* yoksay */ });
+
         if (Api.token) {
             try {
                 const me = await Api.get('/api/auth/me');

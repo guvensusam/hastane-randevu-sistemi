@@ -8,6 +8,7 @@ const DoctorPanel = {
         ['week', '📆 Haftalık Takvim'],
         ['all', '📋 Tüm Randevularım'],
         ['schedule', '🗓️ Çalışma Takvimim'],
+        ['directory', '🏥 Branş & Poliklinikler'],
         ['profile', '👤 Profilim']
     ],
 
@@ -16,7 +17,46 @@ const DoctorPanel = {
         if (view === 'week') return this.week(el);
         if (view === 'all') return this.list(el, false);
         if (view === 'schedule') return ScheduleEditor.render(el, '/api/doctor/schedules');
+        if (view === 'directory') return this.directory(el);
         if (view === 'profile') return App.profileView(el);
+    },
+
+    async directory(el) {
+        const [deps, docs] = await Promise.all([
+            Api.get('/api/public/departments'),
+            Api.get('/api/public/doctors')
+        ]);
+        const renderDocs = list => list.map(d => `<tr>
+            <td>${UI.esc(d.titledFullName)}</td>
+            <td>${UI.esc(d.departmentName)}</td>
+            <td>${UI.esc(d.polyclinicRoom)}</td>
+            <td>${d.slotDurationMinutes} dk</td>
+            <td>${(d.schedules || []).map(s =>
+                `${UI.esc(s.dayTurkish)}: ${UI.hm(s.startTime)}-${UI.hm(s.endTime)}` +
+                (s.breakStartTime ? ` (Mola ${UI.hm(s.breakStartTime)}-${UI.hm(s.breakEndTime)})` : '')
+            ).join('<br>') || '<span class="hint">Tanımlı takvim yok</span>'}</td>
+        </tr>`).join('') || '<tr><td colspan="5">Kayıt bulunamadı.</td></tr>';
+
+        el.innerHTML = `
+        <div class="card"><h2>Hastane Branşları</h2>
+          <table><thead><tr><th>Branş</th><th>Açıklama</th><th>Varsayılan Süre</th></tr></thead>
+          <tbody>${deps.map(d => `<tr><td>${UI.esc(d.name)}</td><td>${UI.esc(d.description)}</td><td>${d.defaultSlotMinutes} dk</td></tr>`).join('')
+            || '<tr><td colspan="3">Branş bulunamadı.</td></tr>'}</tbody></table>
+        </div>
+        <div class="card"><h2>Poliklinikler ve Doktor Çalışma Saatleri</h2>
+          <div class="inline">
+            <label>Branş<select id="dirDep"><option value="">Tümü</option>
+              ${deps.map(d => `<option value="${d.id}">${UI.esc(d.name)}</option>`).join('')}</select></label>
+          </div>
+          <table><thead><tr><th>Doktor</th><th>Branş</th><th>Poliklinik</th><th>Süre</th><th>Çalışma Saatleri</th></tr></thead>
+          <tbody id="dirBody">${renderDocs(docs)}</tbody></table>
+        </div>`;
+        document.getElementById('dirDep').onchange = e => {
+            const depId = e.target.value;
+            document.getElementById('dirBody').innerHTML = renderDocs(
+                depId ? docs.filter(d => String(d.departmentId) === depId) : docs
+            );
+        };
     },
 
     async week(el) {

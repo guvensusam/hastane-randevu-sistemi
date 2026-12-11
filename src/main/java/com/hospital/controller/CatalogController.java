@@ -3,6 +3,7 @@ package com.hospital.controller;
 import com.hospital.domain.enums.Role;
 import com.hospital.dto.AppointmentDtos;
 import com.hospital.dto.ManagementDtos;
+import com.hospital.pattern.singleton.HospitalSystemConfig;
 import com.hospital.security.SessionManager;
 import com.hospital.service.AppointmentService;
 import com.hospital.service.DepartmentService;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Giriş yapmış tüm roller için ortak okuma uç noktaları (branş listesi, doktor arama, uygun saatler).
@@ -36,6 +38,16 @@ public class CatalogController {
         this.doctorService = doctorService;
         this.appointmentService = appointmentService;
         this.sessionManager = sessionManager;
+    }
+
+    /** Giriş yapmadan da erişilebilen genel hastane bilgisi (üst başlık kalıcılığı için). */
+    @GetMapping("/info")
+    public Map<String, Object> info() {
+        HospitalSystemConfig cfg = HospitalSystemConfig.getInstance();
+        return Map.of(
+                "hospitalName", cfg.getHospitalName(),
+                "defaultSlotDurationMinutes", cfg.getDefaultSlotDurationMinutes()
+        );
     }
 
     @GetMapping("/departments")
